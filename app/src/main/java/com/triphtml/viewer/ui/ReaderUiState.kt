@@ -13,6 +13,9 @@ enum class FileProblem(@StringRes val headline: Int, @StringRes val reason: Int,
     UNREADABLE(R.string.recovery_title, R.string.file_unavailable, true),
     PAGE_FAILED(R.string.page_failed_title, R.string.page_failed, true),
     PERMISSION_REFUSED(R.string.permission_title, R.string.permission_unavailable, true),
+    UNSUPPORTED(R.string.unsupported_title, R.string.unsupported_document, true),
+    IMPORT_TOO_LARGE(R.string.import_too_large_title, R.string.import_too_large, true),
+    SAVE_FAILED(R.string.save_failed_title, R.string.save_failed, true),
     PICKER_MISSING(R.string.picker_title, R.string.picker_unavailable, false),
 }
 

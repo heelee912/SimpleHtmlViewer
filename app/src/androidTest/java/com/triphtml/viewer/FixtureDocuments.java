@@ -42,7 +42,7 @@ public final class FixtureDocuments extends DocumentsProvider {
     }
     private void addDocument(MatrixCursor rows, String id) throws FileNotFoundException {
         if (id.equals("root")) rows.addRow(new Object[]{id, "Viewer test files", DocumentsContract.Document.MIME_TYPE_DIR, 0, 0});
-        else if (isFixture(id)) rows.addRow(new Object[]{id, id, "text/html", 0, 2048});
+        else if (isFixture(id)) rows.addRow(new Object[]{id, id, id.endsWith(".txt") ? "text/plain" : "text/html", 0, 2048});
         else throw new FileNotFoundException(id);
     }
     @Override public ParcelFileDescriptor openDocument(String id, String mode, CancellationSignal signal) throws FileNotFoundException {
@@ -59,7 +59,7 @@ public final class FixtureDocuments extends DocumentsProvider {
     }
 
     private static boolean isFixture(String id) {
-        return id.equals("trip.html") || id.equals("other.html") || id.equals("itinerary-five.html")
+        return id.equals("trip.html") || id.equals("other.html") || id.equals("notes.txt") || id.equals("itinerary-five.html")
             || id.equals("itinerary-eight.html") || id.equals("itinerary-template.html");
     }
 }

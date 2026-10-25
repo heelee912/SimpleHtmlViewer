@@ -1,5 +1,28 @@
 # 요구사항 검증 기록
 
+## 2.1.0 HTML 파일 연결·공유 검증
+
+2.1.0/code 5는 Android의 HTML **Open with**와 한 파일 **Share** 요청을 받습니다. 앱 안의 파일 선택기로 얻은 지속 권한은 그대로 사용합니다. 외부 앱이 지속 권한을 주지 않으면 HTML 전체를 앱 전용 저장공간에 완전히 복사하고 저장 기록을 확정한 뒤 현재 문서를 교체합니다. 복사 실패·128 MiB 초과·HTML이 아닌 파일은 기존 문서를 유지합니다. 원본 대신 사본을 읽는 경우 원본의 이후 수정은 자동 반영되지 않습니다.
+
+검사는 이 작업에서 새로 만든 API 35 AVD `SimpleHtmlViewerIncomingApi35` / `emulator-5580`에서 진행했습니다. 기존 YomiLayer AVD와 실폰은 사용하지 않았습니다. 테스트 제공자와 전송 활동은 별도 androidTest APK에만 있습니다.
+
+| 범위 | 결과 |
+|---|---|
+| Android 후보 조회 | `ACTION_VIEW`의 `text/html`·`application/xhtml+xml`과 `content:` 주소가 `.html`인 일반 텍스트·바이너리·알 수 없는 형식·MIME 미지정 요청에서 앱이 후보로 나타났습니다. 보통의 `notes.txt`는 VIEW 후보에 나타나지 않았습니다. `ACTION_SEND`의 HTML·일반 텍스트에서 앱이 후보로 나타났습니다. |
+| 실제 기본 앱 선택 | 테스트 파일의 시스템 **Open with** 창에서 여행 HTML 뷰어와 **Just once / Always**를 확인했습니다. **Always** 선택 후 `cmd package resolve-activity`는 `com.triphtml.viewer/.ViewerActivity`를 기본 처리 활동으로 반환했습니다. |
+| 외부 파일 읽기·복원 | `IncomingDocumentJourneyTest` 1개 통과: 외부 앱의 VIEW HTML, SEND의 `text/plain`·`.html` 파일을 실제 WebView에 표시했습니다. 지속 URI 권한 0개에서 보관된 사본의 주소를 유지한 채 활동 재생성 및 종료 후 새 실행을 통과했습니다. `notes.txt` 공유는 거부하고 이전 문서와 저장 기록을 유지했습니다. |
+| 프로세스 종료 후 복원 | 테스트 앱이 HTML을 전달한 뒤 `am force-stop com.triphtml.viewer`으로 대상 앱 프로세스를 중지했습니다. 별도 `ImportedRelaunchTest` 1개가 지속 URI 권한 0개에서 사본 HTML의 실제 WebView 표시를 확인했습니다. |
+| 기존 파일 선택 회귀 | 실제 DocumentsUI를 이용한 `ReaderJourneyTest`의 17단계 여정 1개와 `RelaunchTest` 1개가 통과했습니다. 새 AVD의 최초 전체화면 안내를 닫고, 격자 목록에서 화면 아래에 있는 파일을 스크롤해 선택하도록 테스트 코드를 고쳤습니다. |
+| 정적·단위·빌드 | `:app:lintDebug`, Kotlin 단위 검사 21개, 앱·androidTest APK 빌드 성공. `node scripts/test-itinerary.mjs` 70개 통과. |
+| 업데이트 설치 | 공개 2.0.1/code 4 APK의 SHA256 `36548BC4…12882FF7BF04E0F`를 확인하고 전용 AVD에 설치한 상태에서, 앱 데이터 삭제 없이 2.1.0/code 5 APK를 `adb install -r`로 올렸습니다. 이후 `RelaunchTest`가 이전 문서·지속 읽기 권한·localStorage 값을 확인했습니다. 이 AVD의 시험 데이터는 처음에 2.1.0 검사용으로 만든 뒤 2.0.1 APK를 설치해 보존한 데이터입니다. |
+
+| 배포 파일 | 크기 | SHA256 |
+|---|---:|---|
+| SimpleHtmlViewer-2.1.0-debug.apk | 9,887,815 bytes | `253773BA5C85868B624BCCEF218271E73B1115F4776F4D5CC062FDF1AB3EE10A` |
+| travel-itinerary-template.html | 707,347 bytes | `D64C6F0794A51978AF5CC1337E8864AB27EF6ECDA3772EC0D6324F4A6A40A376` |
+
+APK 서명 인증서 SHA256은 이전 공개 Debug APK와 같은 `f03b8db04c27daddb04b32f60c49e637a9537ddcac36609d882fd8b03e166467`입니다. 템플릿 파일은 이번 변경에서 수정하지 않았습니다. 실폰, API 26–32, 모든 파일 관리자·클라우드 제공자의 공유 방식은 검증하지 않았습니다. 파일 제공자가 불투명한 `content:` 주소에 일반 MIME 형식을 붙이면 Android가 파일명을 읽기 전에 앱 후보를 결정하므로 **Open with** 후보에 나타나지 않을 수 있습니다. 이 경우 파일 관리자의 **공유** 또는 앱 안의 **HTML 파일 열기**를 사용하면 됩니다. `file:` 주소, 웹 링크, 여러 파일을 한 번에 받는 공유는 이 단일 문서 앱의 수신 범위가 아닙니다.
+
 ## 2.0.1 배포 검증
 
 공개 1.1/code 2와 비교해 Kotlin/Compose 첫 화면·문서 도구·아이콘과 HTML dialog 뒤로 가기 처리가 실제로 달라졌습니다. 로컬 2.0/code 3 검토본도 업데이트할 수 있도록 **2.0.1/code 4**로 올렸습니다. 프레임워크를 다시 교체하거나 HTML만 바꾼 동일 APK를 재발행한 것이 아닙니다.

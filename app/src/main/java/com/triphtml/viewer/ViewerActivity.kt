@@ -22,10 +22,15 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.triphtml.viewer.document.DocumentAccess
 import com.triphtml.viewer.document.DocumentSource
+import com.triphtml.viewer.document.DocumentTooLargeException
+import com.triphtml.viewer.document.ImportedDocumentStore
+import com.triphtml.viewer.document.IncomingDocument
 import com.triphtml.viewer.document.ReadingMemory
 import com.triphtml.viewer.document.ReadingPlace
 import com.triphtml.viewer.domain.DocumentTitle
+import com.triphtml.viewer.domain.HtmlDocument
 import com.triphtml.viewer.reader.DocumentReader
 import com.triphtml.viewer.ui.FileProblem
 import com.triphtml.viewer.ui.ReaderActions
@@ -37,7 +42,7 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.launch
 
 /**
- * Opens one HTML file chosen with the system picker and keeps reading it across refreshes and relaunches.
+ * Opens one HTML file chosen in the app or sent by another app.
  * The activity owns the live page and the file; [ReaderApp] draws whatever [state] says.
  */
 class ViewerActivity : ComponentActivity() {
@@ -45,6 +50,7 @@ class ViewerActivity : ComponentActivity() {
     private val notices = SnackbarHostState()
     private val documentReads = Executors.newSingleThreadExecutor()
     private lateinit var memory: ReadingMemory
+    private lateinit var importedDocuments: ImportedDocumentStore
     private lateinit var reader: DocumentReader
     private var selection = 0
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult(), ::onDocumentPicked)
@@ -53,18 +59,44 @@ class ViewerActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         memory = ReadingMemory(this)
+        importedDocuments = ImportedDocumentStore(this)
         reader = DocumentReader(this, ReaderEvents())
         reader.view.accessibilityDelegate = ToolsAccessibilityAction()
         setContent { ReaderApp(state, reader.view, Actions(), notices) }
         lifecycleScope.launch { snapshotFlow { state.isReading }.collect(::applySystemBars) }
 
-        val uri = memory.documentUri
-        if (uri == null) {
-            state.screen = ReaderScreen.Welcome
-        } else {
-            state.title = memory.title
-            startReading(DocumentSource(contentResolver, uri.toUri()), memory.place)
+        // A recreated activity still carries the original external intent. Its temporary grant
+        // may already be gone, so restore the committed document instead of importing it again.
+        val restoreSavedDocument = savedInstanceState != null && memory.documentUri != null
+        if (restoreSavedDocument || !openIncoming(intent)) {
+            val uri = memory.documentUri
+            if (uri == null) {
+                state.screen = ReaderScreen.Welcome
+            } else {
+                state.title = memory.title
+                val address = uri.toUri()
+                startReading(importedDocuments.restore(address) ?: DocumentSource(contentResolver, address), memory.place)
+            }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openIncoming(intent)
+    }
+
+    private fun openIncoming(intent: Intent): Boolean {
+        if (!IncomingDocument.isOpenRequest(intent)) return false
+        val incoming = IncomingDocument.from(intent)
+        if (incoming == null) {
+            if (state.isReading) notify(R.string.unsupported_document) else showProblem(FileProblem.UNSUPPORTED, canRetry = false)
+            return true
+        }
+        val source = DocumentSource(contentResolver, incoming.uri, DocumentAccess.TEMPORARY)
+        source.useIncomingReadPermission(incoming.grantFlags)
+        openCandidate(source, incoming)
+        return true
     }
 
     private fun startReading(source: DocumentSource, place: ReadingPlace) {
@@ -110,7 +142,6 @@ class ViewerActivity : ComponentActivity() {
         val data = result.data
         val uri = data?.data
         if (result.resultCode != RESULT_OK || uri == null) return
-        val keepCurrent = state.isReading
         val candidate = try {
             DocumentSource(contentResolver, uri).also { it.takeReadPermission(data.flags) }
         } catch (_: IllegalArgumentException) {
@@ -119,32 +150,62 @@ class ViewerActivity : ComponentActivity() {
             null
         }
         if (candidate == null) {
-            if (keepCurrent) notify(R.string.permission_unavailable) else showProblem(FileProblem.PERMISSION_REFUSED, canRetry = false)
+            if (state.isReading) notify(R.string.permission_unavailable) else showProblem(FileProblem.PERMISSION_REFUSED, canRetry = false)
             return
         }
+        openCandidate(candidate)
+    }
+
+    private fun openCandidate(candidate: DocumentSource, incoming: IncomingDocument? = null) {
+        val keepCurrent = state.isReading
         val generation = ++selection
         state.opening = true
         if (keepCurrent) state.loading = true
         documentReads.execute {
-            val title = try {
+            val checked = try {
                 candidate.verifyReadable()
-                Result.success(candidate.title())
-            } catch (error: IOException) {
-                Result.failure(error)
-            } catch (error: SecurityException) {
-                Result.failure(error)
+                val displayName = candidate.displayName()
+                val providerMimeType = if (incoming == null) null else try {
+                    contentResolver.getType(candidate.uri)
+                } catch (_: RuntimeException) {
+                    null
+                }
+                if (incoming != null && !HtmlDocument.matches(incoming.mimeType, providerMimeType, displayName, candidate.uri.lastPathSegment)) {
+                    CandidateCheck.Unsupported
+                } else {
+                    val source = if (incoming != null && !candidate.isDurable) importedDocuments.import(candidate) else candidate
+                    CandidateCheck.Ready(source, DocumentTitle.fromDisplayName(displayName))
+                }
+            } catch (_: DocumentTooLargeException) {
+                CandidateCheck.TooLarge
+            } catch (_: IOException) {
+                CandidateCheck.Unreadable
+            } catch (_: SecurityException) {
+                CandidateCheck.Unreadable
+            } catch (_: IllegalArgumentException) {
+                CandidateCheck.Unreadable
             }
             runOnUiThread {
                 if (isDestroyed || generation != selection) return@runOnUiThread
                 state.opening = false
-                title.onSuccess { readable -> replaceDocument(candidate, readable) }
-                title.onFailure {
-                    state.loading = false
-                    if (keepCurrent && state.isReading) {
-                        notify(R.string.selection_failed)
-                    } else {
-                        state.title = null
-                        showProblem(FileProblem.UNREADABLE, canRetry = false)
+                when (checked) {
+                    is CandidateCheck.Ready -> replaceDocument(checked.source, checked.title)
+                    CandidateCheck.Unreadable, CandidateCheck.Unsupported, CandidateCheck.TooLarge -> {
+                        state.loading = false
+                        if (keepCurrent && state.isReading) {
+                            notify(when (checked) {
+                                CandidateCheck.Unsupported -> R.string.unsupported_document
+                                CandidateCheck.TooLarge -> R.string.import_too_large
+                                else -> R.string.selection_failed
+                            })
+                        } else {
+                            state.title = null
+                            showProblem(when (checked) {
+                                CandidateCheck.Unsupported -> FileProblem.UNSUPPORTED
+                                CandidateCheck.TooLarge -> FileProblem.IMPORT_TOO_LARGE
+                                else -> FileProblem.UNREADABLE
+                            }, canRetry = false)
+                        }
                     }
                 }
             }
@@ -153,10 +214,17 @@ class ViewerActivity : ComponentActivity() {
 
     private fun replaceDocument(candidate: DocumentSource, title: DocumentTitle?) {
         val previous = reader.document
-        memory.rememberDocument(candidate.uri.toString(), title)
+        if (!memory.rememberDocument(candidate.uri.toString(), title)) {
+            state.loading = false
+            if (state.isReading) notify(R.string.save_failed) else showProblem(FileProblem.SAVE_FAILED, canRetry = false)
+            if (previous?.uri != candidate.uri) candidate.releaseReadPermission()
+            documentReads.execute { importedDocuments.pruneExcept(previous?.uri ?: android.net.Uri.EMPTY) }
+            return
+        }
         state.title = title
         startReading(candidate, ReadingPlace(url = null, scrollY = 0))
         if (previous != null && previous.uri != candidate.uri) previous.releaseReadPermission()
+        documentReads.execute { importedDocuments.pruneExcept(candidate.uri) }
     }
 
     private fun refresh() {
@@ -285,4 +353,11 @@ class ViewerActivity : ComponentActivity() {
         reader.destroy()
         super.onDestroy()
     }
+}
+
+private sealed interface CandidateCheck {
+    data class Ready(val source: DocumentSource, val title: DocumentTitle?) : CandidateCheck
+    data object Unsupported : CandidateCheck
+    data object TooLarge : CandidateCheck
+    data object Unreadable : CandidateCheck
 }

@@ -13,11 +13,43 @@
           including its JavaScript state, instead of reloading it.
         -->
         <activity android:name=".ViewerActivity" android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="text/html" />
+                <data android:scheme="content" android:mimeType="application/xhtml+xml" />
+            </intent-filter>
+            <!-- Some file providers label HTML as plain text, binary, or an unknown MIME type.
+                 Match these only when the content URI itself ends in an HTML extension.
+                 Opaque URI IDs still need a correct HTML MIME type or the Share action below. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\.html" android:mimeType="*/*" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\.htm" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\.xhtml" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\.html" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\.htm" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\.xhtml" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/html" />
+                <data android:mimeType="application/xhtml+xml" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
     </application>

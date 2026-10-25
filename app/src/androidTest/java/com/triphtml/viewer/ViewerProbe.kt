@@ -2,6 +2,7 @@ package com.triphtml.viewer
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -13,8 +14,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.triphtml.viewer.document.ImportedDocumentStore
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -44,6 +47,7 @@ class ViewerProbe {
 
     fun forgetDocument() {
         context.getSharedPreferences("document", 0).edit().clear().commit()
+        ImportedDocumentStore(context).pruneExcept(Uri.EMPTY)
         context.contentResolver.persistedUriPermissions.forEach {
             context.contentResolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -133,12 +137,12 @@ class ViewerProbe {
     /** Picks a fixture document in the real DocumentsUI after the app opened it. */
     fun pickFixture(file: String) {
         await("Picker did not open", 8_000) { foregroundPackage().contains("documentsui") }
-        if (!clickText(file, 1_500)) {
-            if (!clickText(FixtureDocuments.ROOT_TITLE, 1_500)) {
-                if (!clickDescription("Show roots", 1_500)) clickDescription("Open navigation drawer", 1_500)
-                assertTrue("Fixture root not found", clickText(FixtureDocuments.ROOT_TITLE, 4_000))
+        if (!clickText(file, 4_000)) {
+            if (!clickText(FixtureDocuments.ROOT_TITLE, 4_000)) {
+                if (!clickDescription("Show roots", 2_000)) clickDescription("Open navigation drawer", 2_000)
+                assertTrue("Fixture root not found", clickText(FixtureDocuments.ROOT_TITLE, 8_000))
             }
-            assertTrue("Fixture file not found", clickText(file, 4_000))
+            assertTrue("Fixture file not found", clickFileInList(file))
         }
         await("Viewer did not return from the picker") { foregroundPackage() == context.packageName }
     }
@@ -151,6 +155,17 @@ class ViewerProbe {
 
     private fun clickText(text: String, timeoutMs: Long): Boolean =
         device.wait(Until.findObject(By.text(text)), timeoutMs)?.let { it.click(); true } ?: false
+
+    private fun clickFileInList(name: String): Boolean {
+        if (clickText(name, 2_000)) return true
+        val files = device.findObject(By.res("com.google.android.documentsui:id/dir_list")) ?: return false
+        repeat(4) {
+            val canScrollFurther = files.scroll(Direction.DOWN, 0.8f)
+            if (clickText(name, 1_000)) return true
+            if (!canScrollFurther) return false
+        }
+        return false
+    }
 
     private fun clickDescription(text: String, timeoutMs: Long): Boolean =
         device.wait(Until.findObject(By.desc(text)), timeoutMs)?.let { it.click(); true } ?: false
@@ -172,6 +187,10 @@ class ViewerProbe {
         context.startActivity(
             Intent(context, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
         )
+        awaitForegroundViewer()
+    }
+
+    fun awaitForegroundViewer() {
         await("Viewer did not come back") { foregroundPackage() == context.packageName }
         await("Viewer activity did not resume") {
             onMain {

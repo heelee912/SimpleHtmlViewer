@@ -89,7 +89,7 @@ class DocumentReader(activity: Activity, private val events: Events) {
         view.loadUrl(place.url?.takeIf(source.address::isDocument) ?: source.address.url)
     }
 
-    /** Rereads the original file. The page's own localStorage is untouched. */
+    /** Rereads the chosen file or its durable imported copy. The page's own localStorage is untouched. */
     fun refresh() {
         val source = document ?: return
         restoreScrollY = view.scrollY

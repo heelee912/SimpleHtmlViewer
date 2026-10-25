@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <activity android:name="com.triphtml.viewer.FixtureSenderActivity" android:exported="true" />
         <provider android:name="com.triphtml.viewer.FixtureDocuments"
             android:authorities="com.triphtml.viewer.test.documents"
             android:exported="true" android:grantUriPermissions="true"

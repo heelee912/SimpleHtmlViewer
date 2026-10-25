@@ -21,12 +21,13 @@ class ReadingMemory(context: Context) {
     val place: ReadingPlace get() = ReadingPlace(preferences.getString(KEY_URL, null), preferences.getInt(KEY_SCROLL, 0))
 
     /** A newly chosen document starts at its top. */
-    fun rememberDocument(uri: String, title: DocumentTitle?) = preferences.edit {
-        putString(KEY_URI, uri)
-        if (title != null) putString(KEY_TITLE, title.text) else remove(KEY_TITLE)
-        remove(KEY_URL)
-        putInt(KEY_SCROLL, 0)
-    }
+    fun rememberDocument(uri: String, title: DocumentTitle?): Boolean =
+        preferences.edit()
+            .putString(KEY_URI, uri)
+            .apply { if (title != null) putString(KEY_TITLE, title.text) else remove(KEY_TITLE) }
+            .remove(KEY_URL)
+            .putInt(KEY_SCROLL, 0)
+            .commit()
 
     fun rememberPlace(place: ReadingPlace) = preferences.edit {
         putString(KEY_URL, place.url)
