@@ -25,17 +25,17 @@
 
 ## 다운로드
 
-[릴리스에서 APK와 여행 일정 템플릿 다운로드](https://github.com/heelee912/SimpleHtmlViewer/releases/tag/v2.1.0-debug)
+[릴리스에서 APK와 여행 일정 템플릿 다운로드](https://github.com/heelee912/SimpleHtmlViewer/releases/tag/v2.1.1-debug)
 
 - 앱 이름: **여행 HTML 뷰어**
 - 패키지: `com.triphtml.viewer`
-- Android 8.0 이상 / 앱 버전 2.1.0 / versionCode 5
-- APK: `SimpleHtmlViewer-2.1.0-debug.apk` — 9,887,815 bytes
-- SHA256: `253773BA5C85868B624BCCEF218271E73B1115F4776F4D5CC062FDF1AB3EE10A`
+- Android 8.0 이상 / 앱 버전 2.1.1 / versionCode 7
+- APK: `SimpleHtmlViewer-2.1.1-debug.apk` — 9,447,058 bytes
+- SHA256: `27EC84ECFB710E38EEDFABBC461D008558B9834D0310A6958A524C7CBB444836`
 - 현재 배포물은 Android Debug 서명의 APK입니다.
 - [여행 일정 템플릿](templates/여행%20일정%20템플릿.html)은 별도 HTML 파일입니다. APK에 들어 있지 않습니다.
 
-기존 2.0.1/code 4보다 높은 버전이며 같은 패키지·런처·서명 인증서를 유지했습니다. 이전 1.1 → 2.0.1 업데이트에서는 기존 문서·지속 읽기 권한·localStorage 유지를 검증했습니다. 이번 2.1.0의 업데이트 설치 검사 범위는 [검증 기록](docs/VERIFICATION.md)에 따로 적었습니다. **앱을 삭제하거나 데이터를 지울 필요가 없습니다.**
+기존 2.1.0/code 5와 2.0.3-review/code 6보다 높은 버전이며 같은 패키지·런처·서명 인증서를 유지했습니다. 이전 1.1 → 2.0.1 업데이트에서는 기존 문서·지속 읽기 권한·localStorage 유지를 검증했습니다. 이번 2.1.1의 업데이트 설치 검사 범위는 [검증 기록](docs/VERIFICATION.md)에 따로 적었습니다. **앱을 삭제하거나 데이터를 지울 필요가 없습니다.**
 
 ## 사용
 
@@ -96,7 +96,7 @@ Windows에서는 `gradlew.bat`을 사용합니다. APK 출력은 `app/build/outp
 
 `scripts/verify-emulator.ps1 -Serial emulator-5580`은 이름이 `SimpleHtmlViewerApi35`인 전용 에뮬레이터만 허용합니다. Maps 비활성화·해상도·글씨 크기 변경을 잠시 적용한 뒤 복원합니다. 공유 기기에서 실행하지 마세요. `verify-itinerary.ps1`은 시간표·기본 뷰어 여정만 실행하고 `verify-presentation.ps1`은 200% 글씨·좁은 화면을 검사합니다.
 
-현재 APK의 실폰 표시·API26–32 실기 실행·TalkBack 음성 탐색·실제 런처 테마 아이콘 활성 상태는 이번 자동 검사로 확인하지 않았습니다.
+현재 APK의 실폰 문서 표시·API26–32 실기 실행·TalkBack 음성 탐색·실제 런처 테마 아이콘 활성 상태는 이번 자동 검사로 확인하지 않았습니다.
 
 ## 소스 구조
 
